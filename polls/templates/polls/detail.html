@@ -1,0 +1,83 @@
+{% load static %}
+
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>{{ poll.question }}</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+  <h1>{{ poll.question }}</h1>
+
+  <form id="vote-form">
+    {% for choice in poll.choices.all %}
+      <div>
+        <label>
+          <input type="radio" name="choice" value="{{ choice.id }}"> {{ choice.text }}
+        </label>
+      </div>
+    {% endfor %}
+    <button type="submit">Vote</button>
+  </form>
+
+  <div id="message"></div>
+
+  <h2>Results</h2>
+  <canvas id="resultsChart" width="400" height="200"></canvas>
+
+  <script>
+  const pollId = {{ poll.id }};
+
+  function fetchResults() {
+    return $.getJSON(`/api/polls/${pollId}/results/`);
+  }
+
+  // Chart.js setup
+  let chart;
+  function renderChart(data) {
+    const labels = data.choices.map(c => c.text);
+    const votes = data.choices.map(c => c.votes);
+
+    const ctx = document.getElementById('resultsChart').getContext('2d');
+    if (chart) chart.destroy();
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Votes',
+          data: votes
+        }]
+      },
+      options: { responsive: true }
+    });
+  }
+
+  // Initial load
+  fetchResults().then(data => renderChart(data));
+
+  // Submit vote with AJAX
+  $('#vote-form').on('submit', function(e){
+    e.preventDefault();
+    const choice = $('input[name="choice"]:checked').val();
+    if (!choice) { $('#message').text('Select a choice'); return; }
+    $.post(`/api/polls/${pollId}/vote/`, { choice: choice, csrfmiddlewaretoken: '{{ csrf_token }}' })
+      .done(function(resp){
+        $('#message').text('Thanks for voting!');
+        // refresh results immediately
+        fetchResults().then(data => renderChart(data));
+      })
+      .fail(function(xhr){
+        if (xhr.status === 403) $('#message').text('You have already voted.');
+        else $('#message').text('Error submitting vote.');
+      });
+  });
+
+  // Optional: periodic polling for near-real-time updates (every 5 seconds)
+  setInterval(() => {
+    fetchResults().then(data => renderChart(data));
+  }, 5000);
+  </script>
+</body>
+</html>

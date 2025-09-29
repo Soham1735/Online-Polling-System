@@ -1,0 +1,19 @@
+# Python compiled files
+*.pyc
+__pycache__/
+
+# Virtual environment
+.venv/
+
+# Database file
+db.sqlite3
+
+# Media / uploaded files
+/media/
+
+# Static files (collected)
+/staticfiles/
+
+# IDE / editor files
+.vscode/
+.idea/
